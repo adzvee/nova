@@ -1,13 +1,18 @@
 # Nova
-A goal tracker you build yourself, from your own dailies, goals, lists, sections and limits: daily basics on shelves, weekly goals in a koi pond, monthly goals as photo prints and a scrapbook timeline.
+A goal tracker you talk to normally. Type "gym 3 times a week", "do 70,000 steps a week" or "read Dune by March" and it works out the number, the unit, the time and how to count it. Daily things sit on shelves, everything else gets a flower in a koi pond that opens as you get closer, and whatever you log becomes a scrapbook.
 
-Plain HTML, CSS and JavaScript, installable from the browser to a phone's home screen. Goals, entries, photos and recordings are stored on the device first and work offline. People on the guest list can sign in to keep a private copy online, in Supabase. None of it is ever part of this repository.
+React and TypeScript, built with Vite, installable from the browser to a phone's home screen. Everything is saved on the device first and works offline. People on the guest list can sign in to keep a copy online, in Supabase. It's encrypted on the phone first, so only their password or recovery code opens it. Reminders work without an account, and their wording is encrypted too. Nobody's goals, logs, photos or recordings are ever part of this repository.
 
-- `art.js` drawings
-- `store.js` saving, backup, restore and setup files
-- `shelf.js` more shelf drawings, and matching one to a name
-- `look.js` the colour sets: each one gives every colour family a new hue and keeps how light or dark it is
-- `cloud.js` accounts, and merging the phone's copy with the online one
-- `goals.js` the menu of goals, dates, streaks and badges
-- `app.js` screens and logging
-- `sw.js` lets it open offline
+- `app/src/lib/parse.ts` turns a sentence into a goal
+- `app/src/lib/model.ts` counts: what's done, what's left, what's finished. It's always worked out from the logs
+- `app/src/lib/units.ts`, `dates.ts` units and dates
+- `app/src/lib/badges.ts` badges, by totals
+- `app/src/lib/store.ts`, `cloud.ts` saving on the phone, and keeping an account in step with it
+- `app/src/lib/lock.ts` encrypting what goes online
+- `app/src/lib/remind.ts`, `push.ts`, `app/server/remind.ts` what to remind someone of and when, and sending it
+- `app/src/lib/migrate.ts` brings everything over from the first version
+- `app/src/ui` screens, `app/src/art` drawings and colours
+
+The code is in `app`. What people open is the built version beside it.
+
+In `app`: `npm install`, then `npm run dev` to work on it, `npm test` to check it, `npm run build` to make the version people use.

@@ -2,7 +2,7 @@
 // Each log has its own id and an updated time (u), so an online account can be connected later without losing anything.
 const DB=new Promise((ok,no)=>{const r=indexedDB.open('nova2',1);r.onupgradeneeded=()=>{r.result.createObjectStore('state');r.result.createObjectStore('media')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const db=async(store,mode,fn)=>{const d=await DB;return new Promise((ok,no)=>{const t=d.transaction(store,mode),q=fn(t.objectStore(store));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error)})};
-const fresh=()=>({v:2,start:iso(new Date()),goals:[],basics:[],water:0,logs:[],days:{},minw:{},student:0,courses:[],missMax:2,limits:[],hob:[],off:[],got:{},closed:{},done:{},base:null,snaps:{},gone:[]});
+const fresh=()=>({v:2,start:iso(new Date()),goals:[],basics:[],water:0,logs:[],days:{},minw:{},student:0,courses:[],missMax:2,limits:[],hob:[],off:[],got:{},closed:{},done:{},base:null,snaps:{},gone:[],drafts:[]});
 let S=null,saving=Promise.resolve();
 const save=()=>{const c=JSON.stringify(S);saving=saving.then(()=>db('state','readwrite',s=>s.put(c,'main'))).catch(()=>toast('That didn’t save. Your phone may be out of space.'));return saving};
 const load=async()=>{const c=await db('state','readonly',s=>s.get('main'));S=c?{...fresh(),...JSON.parse(c)}:fresh()};
@@ -13,7 +13,7 @@ const putMedia=async b=>{const id=uuid(),buf=await b.arrayBuffer();await db('med
 const mediaURL=async id=>{if(urls.has(id))return urls.get(id);const m=await db('media','readonly',s=>s.get(id));if(!m)return '';const u=URL.createObjectURL(new Blob([m.buf],{type:m.type}));urls.set(id,u);return u};
 const hydrate=root=>root.querySelectorAll('[data-m]').forEach(async e=>{const id=e.dataset.m;e.removeAttribute('data-m');e.src=await mediaURL(id)});
 const b64=buf=>{let s='';const a=new Uint8Array(buf);for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode(...a.subarray(i,i+32768));return btoa(s)};
-const usedMedia=()=>new Set([...S.logs.flatMap(l=>[l.photo,l.audio]),S.base?.audio].filter(Boolean));
+const usedMedia=()=>new Set([...[...S.logs,...S.drafts].flatMap(l=>[l.photo,l.audio]),S.base?.audio].filter(Boolean));
 const exportAll=async()=>{const parts=['{"nova":2,"state":',JSON.stringify(S),',"media":{'];let first=1;for(const id of usedMedia()){const m=await db('media','readonly',s=>s.get(id));if(!m)continue;parts.push(`${first?'':','}${JSON.stringify(id)}:{"type":${JSON.stringify(m.type)},"b":"`,b64(m.buf),'"}');first=0}parts.push('}}');return new Blob(parts,{type:'application/json'})};
 const importAll=async file=>{const j=JSON.parse(await file.text());if(j.nova==='setup')return addSetup(j);if(j.nova!==2||!Array.isArray(j.state?.logs))throw Error('not a Nova backup');for(const[id,m]of Object.entries(j.media||{})){const bin=atob(m.b),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);await db('media','readwrite',s=>s.put({buf:a.buffer,type:m.type},id))}S={...fresh(),...j.state};await save()};
 // a setup file fills in goals, daily basics, gym days and courses. It adds to what's there and never touches logs.

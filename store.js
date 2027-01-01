@@ -2,7 +2,7 @@
 // Each log has its own id and an updated time (u). cloud.js uses those to keep an online copy in step.
 const DB=new Promise((ok,no)=>{const r=indexedDB.open('nova2',1);r.onupgradeneeded=()=>{r.result.createObjectStore('state');r.result.createObjectStore('media')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const db=async(store,mode,fn)=>{const d=await DB;return new Promise((ok,no)=>{const t=d.transaction(store,mode),q=fn(t.objectStore(store));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error)})};
-const fresh=()=>({v:3,look:'lotus',start:iso(new Date()),goals:[],secs:[],dailies:[],water:0,logs:[],days:{},minw:{},limits:[],hob:[],off:[],got:{},closed:{},done:{},base:null,snaps:{},dead:{},cu:0,owner:'',drafts:[]});
+const fresh=()=>({v:3,look:'lotus',start:iso(new Date()),goals:[],secs:[],dailies:[],water:0,logs:[],days:{},minw:{},limits:[],hob:[],off:[],got:{},closed:{},done:{},base:null,past:[],snaps:{},dead:{},cu:0,owner:'',drafts:[]});
 let S=null,saving=Promise.resolve();
 const save=quiet=>{if(quiet!==1){note();soonSync()}const c=JSON.stringify(S);saving=saving.then(()=>db('state','readwrite',s=>s.put(c,'main'))).catch(()=>toast('That didn’t save. Your phone may be out of space.'));return saving};
 const load=async()=>{const c=await db('state','readonly',s=>s.get('main')),k=await db('state','readonly',s=>s.get('cloud'));if(k)C={...C,...JSON.parse(k)};S=c?{...fresh(),...JSON.parse(c)}:fresh();upgrade();(S.gone||[]).forEach(id=>S.dead[id]=S.dead[id]||Date.now());delete S.gone;if(!S.cu&&S.goals.length)S.cu=Date.now();mark()};

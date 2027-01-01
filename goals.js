@@ -97,6 +97,10 @@ const upgrade=()=>{if(S.v>=3&&!S.basics&&!S.plan&&!S.courses)return;
  const L=S.limits.map(l=>cleanLimit({max:0,per:'a',...l}));(S.courses||[]).forEach(c=>{if(!L.some(l=>l.n===c.n&&l.from===c.add))L.push(cleanLimit({n:c.n,max:S.missMax??2,per:'a',grp:'Missed classes',from:c.add,to:year()+({winter:'-04-30',summer:'-08-31',fall:'-12-31'})[c.s],log:c.miss}))});S.limits=L.filter(Boolean);
  S.drafts.forEach(d=>{const o=d.o||{};if(o.plan!=null&&o.plan!==''&&plan?.[o.plan])o.li=plan[o.plan].n;if(o.cat){o.li=o.cat;delete o.cat}if(o.tag&&d.t!=='gold'){o.li=o.tag;delete o.tag}delete o.plan});
  ['basics','plan','courses','weekShower','missMax','student'].forEach(k=>delete S[k]);S.v=3};
+// a removed goal that has logs is kept in S.past, only so those logs, totals and badges go on looking the same. It's never counted, suggested or shown as a goal
+const GP=id=>G(id)||S.past.find(g=>g.id===id),sentAll=()=>{const a=S.goals.filter(g=>g.kind==='sent');[...S.past].reverse().forEach(g=>{if(g.kind==='sent'&&!G(g.id))a.splice(g.si||0,0,g)});return a};
+// the number on a badge earned earlier
+const needOf=l=>l.lb||(/-aim\d+$/.test(l.bid)?100:+(l.bid.match(/-(\d+)(?:places|months)?$/)||[])[1]||({am:14,pm:14,h2o:14,app:50})[l.bid]||'');
 const G=id=>S.goals.find(g=>g.id===id),sn=g=>g.short||g.name,isSum=g=>g.by==='num';
 const weekG=()=>S.goals.filter(g=>g.per==='w'&&g.tier!=='s'),monthG=()=>S.goals.filter(g=>g.per==='m'&&g.tier!=='s');
 const day=d=>S.days[d]||{},setDay=(d,k,v)=>{(S.days[d]=S.days[d]||{})[k]=v;S.days[d].u=Date.now()};
@@ -157,4 +161,4 @@ const HIDE=()=>{const L=S.logs,by=k=>L.filter(l=>l.k===k||l.t===k).sort((a,b)=>a
  put(1,'gt','Every kind of star','Gold Stars in 4 different tags.',new Set(gold.map(l=>l.tag).filter(Boolean)).size>=4);put(1,'g3','Gold month','3 Gold Stars in one month.',Object.values(gm).some(n=>n>=3));put(1,'gp','Picture proof','A Gold Star with a photo.',gold.some(l=>l.photo));
  return out.map(([id,name,why,ok],i)=>({id,name,why,ok:!!ok,n:5+i%7,set:['rose','sea','gold','night','olive','lotus'][i%6]}))};
 // returns badges that unlocked just now, and remembers them for good
-const award=()=>{const out=[];SEEN().forEach(b=>{if(!S.got[b.id]&&b.have>=b.need)out.push({...b,label:b.need,why:'',vis:1})});HIDE().forEach(b=>{if(!S.got[b.id]&&b.ok)out.push(b)});out.forEach(b=>{S.got[b.id]=today();S.logs.push({id:uuid(),t:'badge',k:'badge',d:today(),title:b.name,note:b.why,b:b.set,pn:b.n,bid:b.id,vis:b.vis||0,u:Date.now(),c:Date.now()})});return out};
+const award=()=>{const out=[];SEEN().forEach(b=>{if(!S.got[b.id]&&b.have>=b.need)out.push({...b,label:b.need,why:'',vis:1})});HIDE().forEach(b=>{if(!S.got[b.id]&&b.ok)out.push(b)});out.forEach(b=>{S.got[b.id]=today();S.logs.push({id:uuid(),t:'badge',k:'badge',d:today(),title:b.name,note:b.why,b:b.set,pn:b.n,bid:b.id,vis:b.vis||0,...(b.vis?{lb:b.need}:{}),u:Date.now(),c:Date.now()})});return out};

@@ -1,6 +1,6 @@
 // Saving. Everything lives on this phone first (IndexedDB): one record for what you've set up and logged, and one per photo or recording.
 import { useSyncExternalStore } from 'react'
-import { fresh, type State } from './model'
+import { fresh, type State, oldLight } from './model'
 import { settle, uuid, type Won } from './badges'
 import { bring, canBring } from './migrate'
 import { today } from './dates'
@@ -14,11 +14,11 @@ export const bump = () => { ver++; subs.forEach(f => f()) }
 export const useNova = () => { useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f) }, () => ver); return S }
 export const hooks = { changed: () => {}, won: (_: Won[]) => {}, fail: (_: string) => {}, fetch: async (_: string): Promise<{ buf: ArrayBuffer; type: string } | null> => null }
 export const write = () => { const c = JSON.stringify(S); saving = saving.then(() => db('state', 'readwrite', s => s.put(c, 'main'))).catch(() => hooks.fail('That didn’t save. Your phone may be out of space.')); return saving }
-export const setState = (n: State) => { S = n; write(); bump() }
+export const setState = (n: State) => { S = oldLight(n); write(); bump() }
 // every change goes through here: make it, see what it finished, save it, redraw
 export const act = (fn: (s: State) => void) => { fn(S); const won = settle(S); hooks.changed(); write(); bump(); if (won.length) hooks.won(won) }
 export const snap = () => { const j = JSON.stringify(S); return () => { S = JSON.parse(j); hooks.changed(); write(); bump() } }
-export const load = async () => { const c = await db<string>('state', 'readonly', s => s.get('main')); S = c ? { ...fresh(), ...JSON.parse(c) } : fresh(); bump() }
+export const load = async () => { const c = await db<string>('state', 'readonly', s => s.get('main')); S = c ? oldLight({ ...fresh(), ...JSON.parse(c) }) : fresh(); bump() }
 /* ---------- pics and recordings, kept as raw bytes because older iPhones are unreliable with anything else ---------- */
 const urls = new Map<string, string>()
 export const putMedia = async (b: Blob) => { const id = uuid(), buf = await b.arrayBuffer(); await db('media', 'readwrite', s => s.put({ buf, type: b.type }, id)); urls.set(id, URL.createObjectURL(b)); return id }

@@ -1,6 +1,6 @@
 // Badges go by totals, so a missed week never takes anything away. Anything already earned stays earned.
 import { add, gap, monday, today } from './dates'
-import { amount, anyGoal, brief, countIn, dailies, has, logsOf, mode, prog, shelfOf, type Goal, type Log, type State } from './model'
+import { amount, anyGoal, brief, countIn, dailies, has, logsOf, mode, prog, shelfOf, type Goal, type Log, type State, lit } from './model'
 import { fmt } from './units'
 const uuid = () => crypto.randomUUID?.() ?? 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2)
 export type Badge = { id: string; name: string; have: number; need: number; set: string; n: number; u: string; why?: string }
@@ -40,7 +40,7 @@ export const hidden = (S: State): { id: string; name: string; why: string; ok: b
     put(g.every === 'week' || g.every === 'month', 'back-' + g.id, `Back to ${N}`, 'You came back after 2 weeks away.', M.some((l, i) => i > 0 && gap(M[i - 1].d, l.d) >= 14)) })
   const places = new Set(L.filter(l => l.place).map(l => l.place!.trim().toLowerCase())), who: Record<string, number> = {}; L.forEach(l => { const q = (l.who || '').trim().toLowerCase(); if (q) who[q] = (who[q] || 0) + 1 })
   put(K('workout'), 'back', 'Back after a miss', 'Training again after 2 weeks away.', by('workout').some((l, i, a) => i > 0 && gap(a[i - 1].d, l.d) >= 14)); put(L.some(l => l.w) || K('workout'), 'ups', 'Weights up', 'Heavier on the same exercise 3 times.', Object.values(ups).some(n => n >= 3))
-  put(1, 'ghard', 'Gold Star in a hard week', 'Earned during a busy week.', gold.some(l => S.minw[monday(l.d)])); put(1, 'op', 'Ten pics in', '10 logs with a pic.', L.filter(l => l.photo).length >= 10); put(1, 'area', 'New ground', '5 different places.', places.size >= 5)
+  put(1, 'ghard', 'Gold Star anyway', 'Earned while your goals were lighter.', gold.some(l => lit(S, 'day', l.d))); put(1, 'op', 'Ten pics in', '10 logs with a pic.', L.filter(l => l.photo).length >= 10); put(1, 'area', 'New ground', '5 different places.', places.size >= 5)
   put(1, 'owh', 'Good company', 'The same person 3 times.', Object.values(who).some(n => n >= 3)); put(1, 'ofv', 'Wrote it down', '10 logs with some writing.', L.filter(l => l.five || (l.note || '').length > 40).length >= 10); put(1, 'vce', 'In your own voice', '5 recordings.', L.filter(l => l.audio).length >= 5)
   put(S.goals.some(g => g.again), 'worn', 'Wore it again', 'The outfit you avoided, a second time.', L.some(l => l.again)); put(S.goals.some(g => g.fresh), 'far', 'Further out', 'Solo, somewhere completely new.', L.some(l => l.new)); put(K('plan'), 'init', 'Initiator', 'Made the plan 5 times.', by('plan').length >= 5); put(K('social'), 'host', 'Your event', 'You organised it.', by('social').some(l => l.host))
   put(S.goals.some(g => g.x?.some(x => x[0] === 'mind')), 'mind', 'Changed my mind', 'A topic that moved your opinion.', L.some(l => l.mind)); put(K('album'), 'gen', 'Album explorer', '5 different genres.', new Set(by('album').map(l => (l.genre || '').trim().toLowerCase()).filter(Boolean)).size >= 5); put(K('voice'), 'clr', 'Voice, clearer', '20 voice notes and one pinned as your best.', by('voice').length >= 20 && by('voice').some(l => l.pin))

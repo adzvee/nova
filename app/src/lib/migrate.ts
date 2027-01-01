@@ -1,6 +1,6 @@
 // Brings a Nova from the first version (v3) into this one. It works on a copy, and nothing that was logged is dropped.
 import { today } from './dates'
-import { fresh, type Goal, type Log, type State } from './model'
+import { fresh, type Goal, type Log, type State, oldLight } from './model'
 const minsOf = (l: any) => l.mins ?? (['sent', 'num'].includes(l.k) ? undefined : l.nu ? undefined : l.n || undefined)
 const goal3 = (g: any, old: any): Goal => {
   const o: Goal = { id: g.id, tpl: g.name, label: g.short || undefined, how: 'times', n: g.n || 1, unit: '', every: g.per === 'w' ? 'week' : g.per === 'm' ? 'month' : null, start: '', kind: g.kind, sec: g.cat, extras: [...(g.f || [])].filter((k: string) => !(k === 'mins' && g.by === 'hrs') && !(k === 'num' && g.by === 'num')) }
@@ -28,10 +28,10 @@ export const fromV3 = (x: any): State => {
   // unfinished logs come over too
   S.drafts = (x.drafts || []).filter((d: any) => d.t === 'gold' || S.goals.some(g => g.id === d.t)).map((d: any) => { const v = (k: string) => d.v?.['f-' + k] || '', o = d.o || {}, sent = x.goals?.find((g: any) => g.id === d.t)?.kind === 'sent'
     return { id: d.id, t: d.t, at: d.at || Date.now(), f: { n: o.n != null && (sent || v('n')) ? String(o.n) : '', mins: o.m != null ? String(o.m) : '', title: v('title'), note: v('note'), place: v('place'), who: v('who'), link: v('link'), next: v('next'), five: v('five') || v('five2'), co: v('co'), by: v('by'), genre: v('genre'), vid: v('vid'), read: v('read'), why: v('why'), cat: o.li || '', newcat: v('linew'), rate: o.rate || '', tag: o.tag || '', x: o.x || [], w: (d.w || []).filter((r: any) => r[0]), photo: d.photo || '', before: d.before || '', audio: d.audio || '', d: v('date') || today() } } })
-  return S }
+  return oldLight(S) }
 // bringing it over a second time adds what's new and leaves everything changed here alone
 export const bring = (S: State, x: any): State => { const o = fromV3(x); if (!S.goals.length && !S.logs.length) return { ...o, owner: S.owner }
   const L = new Map(S.logs.map(l => [l.id, l])), ids = new Set([...S.goals, ...S.past].map(g => g.id)), bids = new Set(S.logs.map(l => l.bid).filter(Boolean))
   o.logs.forEach(l => { const h = L.get(l.id); if (S.dead[l.id] && S.dead[l.id] >= (l.u || 0)) return; if (!h) { if (l.bid && bids.has(l.bid)) return; L.set(l.id, l) } else if ((l.u || 0) > (h.u || 0)) L.set(l.id, l) })
   const days = { ...S.days }; Object.entries(o.days).forEach(([d, v]) => { days[d] = days[d] ? { ...v, ...Object.fromEntries(Object.entries(days[d]).filter(([, q]) => q)) } : v })
-  const dropped = S.done.dropped || {}; return { ...S, logs: [...L.values()], days, goals: [...S.goals, ...o.goals.filter(g => !ids.has(g.id) && !dropped[g.id])], past: [...S.past, ...o.past.filter(g => !ids.has(g.id))], got: { ...o.got, ...S.got }, secs: [...new Set([...S.secs, ...o.secs])], snaps: { ...o.snaps, ...S.snaps }, base: S.base || o.base, minw: { ...o.minw, ...S.minw }, done: { ...o.done, ...S.done }, hob: S.hob.length ? S.hob : o.hob, start: S.start < o.start ? S.start : o.start } }
+  const dropped = S.done.dropped || {}; return { ...S, logs: [...L.values()], days, goals: [...S.goals, ...o.goals.filter(g => !ids.has(g.id) && !dropped[g.id])], past: [...S.past, ...o.past.filter(g => !ids.has(g.id))], got: { ...o.got, ...S.got }, secs: [...new Set([...S.secs, ...o.secs])], snaps: { ...o.snaps, ...S.snaps }, base: S.base || o.base, light: [...S.light, ...o.light.filter(l => !S.light.some(x => x.id === l.id))], done: { ...o.done, ...S.done }, hob: S.hob.length ? S.hob : o.hob, start: S.start < o.start ? S.start : o.start } }

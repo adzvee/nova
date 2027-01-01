@@ -14,8 +14,10 @@ export type Goal = Spec & {
   ask?: string; aim?: number; aimn?: string; ak?: string; bd?: [number, string, string][]; art?: string; out?: 1; pre?: string; won?: string; again?: 1; fresh?: 1; evm?: 1
 }
 export type Log = { id: string; t: string; k?: string; gn?: string; d: string; title: string; note?: string; n?: number; un?: string; mins?: number; pg?: number; of?: number; q?: 1; also?: string[]; a?: Record<string, number>; fin?: 1; u: number; c: number; photo?: string; before?: string; audio?: string; place?: string; who?: string; five?: string; rate?: string; link?: string; next?: string; w?: [string, number][]; up?: number; cat?: string; tk?: string[]; pin?: number; bid?: string; vis?: number; lb?: number | string; b?: string; pn?: number; mid?: string; auto?: 1;[k: string]: any }
-export type State = { v: 4; look: string; lb: 0 | 1; start: string; goals: Goal[]; past: Goal[]; secs: string[]; logs: Log[]; days: Record<string, any>; minw: Record<string, any>; hob: { n: string; k: number; keep: boolean | null }[]; off: string[]; got: Record<string, string>; done: Record<string, any>; base: any; pre?: any; snaps: Record<string, any>; dead: Record<string, number>; cu: number; owner: string; drafts: any[] }
-export const fresh = (): State => ({ v: 4, look: 'lotus', lb: 0, start: today(), goals: [], past: [], secs: [], logs: [], days: {}, minw: {}, hob: [], off: [], got: {}, done: {}, base: null, snaps: {}, dead: {}, cu: 0, owner: '', drafts: [] })
+// goals made lighter between two dates: a and b are both included, and n holds the smaller number picked for each goal
+export type Light = { id: string; a: string; b: string; why?: string; n: Record<string, number>; off?: string }
+export type State = { v: 4; look: string; lb: 0 | 1; start: string; goals: Goal[]; past: Goal[]; secs: string[]; logs: Log[]; days: Record<string, any>; minw: Record<string, any>; light: Light[]; hob: { n: string; k: number; keep: boolean | null }[]; off: string[]; got: Record<string, string>; done: Record<string, any>; base: any; pre?: any; snaps: Record<string, any>; dead: Record<string, number>; cu: number; owner: string; drafts: any[] }
+export const fresh = (): State => ({ v: 4, look: 'lotus', lb: 0, start: today(), goals: [], past: [], secs: [], logs: [], days: {}, minw: {}, light: [], hob: [], off: [], got: {}, done: {}, base: null, snaps: {}, dead: {}, cu: 0, owner: '', drafts: [] })
 
 /* ---------- words ---------- */
 const cap = (t: string) => t ? t[0].toUpperCase() + t.slice(1) : t
@@ -33,7 +35,7 @@ export const often = (g: Spec): string => {
   if (!e) return g.how === 'times' && g.n && g.n > 1 && g.unit !== 'days' ? `${g.n} times in total` : g.how === 'finish' || g.how === 'level' ? 'just once' : 'in total'
   if (g.how === 'times') { const u = g.unit === 'days' ? `${g.n} days ` : ''; if (e === 'day') return g.n && g.n > 1 ? `${g.n} times a day` : g.on ? daysWords(g.on) : 'every day'; if (g.on?.length && g.on.length === g.n) return 'every week, ' + daysWords(g.on); return u ? u + per[e] : `${g.n === 1 ? 'once' : g.n === 2 ? 'twice' : g.n + ' times'} ${per[e]}${g.on ? ', ' + daysWords(g.on) : ''}` }
   return e === 'day' && g.on ? daysWords(g.on) : 'every ' + e }
-export const sched = (g: Goal) => { const amt = g.how === 'add' && !g.tpl.includes('{n}') && g.n != null ? withU(g.n, g.unit) + ' ' : g.how === 'under' && g.n && !g.tpl.includes('{n}') ? `${withU(g.n, g.unit)} at most ` : ''; const o = often(g); return [amt ? amt + (g.every ? per[g.every] : o) : o, g.by ? `until ${short(g.by)}` : ''].filter(Boolean).join(', ').replace(/^(?:just once|in total), until|in total, until/, 'by') }
+export const sched = (g: Goal) => { if (g.soft) return 'whenever it happens'; const amt = g.how === 'add' && !g.tpl.includes('{n}') && g.n != null ? withU(g.n, g.unit) + ' ' : g.how === 'under' && g.n && !g.tpl.includes('{n}') ? `${withU(g.n, g.unit)} at most ` : ''; const o = often(g); return [amt ? amt + (g.every ? per[g.every] : o) : o, g.by ? `until ${short(g.by)}` : ''].filter(Boolean).join(', ').replace(/^(?:just once|in total), until|in total, until/, 'by') }
 
 /* ---------- the state it's in ---------- */
 export const specAt = (g: Goal, d: string): Spec => g.was?.find(w => d < w.to) || g
@@ -84,7 +86,13 @@ export const level = (S: State, g: Goal, t = today()) => {
   return { now, from, down, best, at: r[0]?.d || '' } }
 // for something finished once, like a book: the page they've reached, out of how many
 export const along = (S: State, g: Goal) => { const all = logsOf(S, g.id).sort(byNewest), k = g.every ? all.findIndex(l => l.fin) : -1, ls = k < 0 ? all : all.slice(0, k); const of = g.size?.n || ls.find(l => l.of)?.of || 0; const pg = Math.max(0, ...ls.map(l => l.pg || 0)), sum = ls.reduce((s, l) => s + (l.un === 'pages' ? l.n || 0 : 0), 0); return { at: pg || sum, of } }
-export const need = (S: State, g: Goal, d = today(), sp: Spec = specAt(g, d)) => { const n = sp.n ?? 1; if (sp.every === 'week' && S.minw[monday(d)] && sp.how !== 'under' && !g.soft) return g.min ?? Math.ceil(n / 2); return n }
+// the lighter stretch that touches this day, week or month. Turning it off puts the current ones back to normal straight away
+export const lit = (S: State, every: NonNullable<Every>, d = today()) => { const [x, y] = period(every, d); return S.light.find(l => l.a <= y && l.b >= x && !(l.off && l.off >= x && l.off <= y)) }
+// what can be made lighter: anything with a number that starts again
+export const canLight = (S: State) => active(S).filter(g => ['day', 'week', 'month'].includes(g.every || '') && (g.how === 'times' || g.how === 'add') && !g.soft)
+// busy weeks from before become lighter stretches
+export const oldLight = (S: State): State => { const ks = Object.keys(S.minw || {}); if (!ks.length) return S.light ? S : { ...S, light: [] }; return { ...S, minw: {}, light: [...(S.light || []), ...ks.filter(k => !S.light?.some(l => l.id === k)).map(k => ({ id: k, a: k, b: add(k, 6), ...(typeof S.minw[k] === 'string' ? { why: S.minw[k] } : {}), n: Object.fromEntries(S.goals.filter(g => g.every === 'week' && g.how !== 'under' && !g.soft).map(g => [g.id, g.min ?? Math.ceil((g.n ?? 1) / 2)])) }))] } }
+export const need = (S: State, g: Goal, d = today(), sp: Spec = specAt(g, d)) => { const n = sp.n ?? 1; const k = sp.every && sp.how !== 'under' && lit(S, sp.every, d)?.n[g.id]; return typeof k === 'number' ? Math.min(n, k) : n }
 export type Prog = { have: number; need: number; left: number; frac: number; done: boolean; of: string; rest: string; part: boolean; a: string; b: string }
 export const prog = (S: State, g: Goal, d = today()): Prog => {
   const sp = specAt(g, d), [a0, b] = period(sp.every, d), a = g.start && a0 < g.start && b >= g.start && sp.every ? a0 : a0, part = !!sp.every && !!g.start && g.start > a0 && g.start <= b
@@ -98,14 +106,14 @@ export const prog = (S: State, g: Goal, d = today()): Prog => {
   const nd = need(S, g, d, sp), done = have >= nd - 1e-9, left = Math.max(0, nd - have), word = sp.how === 'times' ? '' : u
   const of = !nd ? 'resting' : sp.how === 'times' ? `${fmt(have)} of ${fmt(nd)}` : isMoney(u) ? `${withU(have, u)} of ${withU(nd, u)}` : `${fmt(have)} of ${withU(nd, u)}`
   if (sp.how === 'times' && sp.every === 'day' && nd === 1) return R(have, 1, have, done, done ? 'done' : d === today() ? 'not yet today' : 'not done', done ? `done for ${when}` : '')
-  return R(have, nd, nd ? have / nd : 1, done, of, !nd ? 'resting this week' : done ? (sp.every ? `done ${sp.every === 'day' ? 'for ' + when : when}` : 'finished') : `${withU(+left.toFixed(2), word)}${sp.how === 'times' ? (sp.unit === 'days' ? (left === 1 ? ' day' : ' days') : '') : ''} to go${sp.every && sp.every !== 'day' ? ' ' + when : ''}`) }
+  return R(have, nd, nd ? have / nd : 1, done, of, !nd ? `resting ${when}` : done ? (sp.every ? `done ${sp.every === 'day' ? 'for ' + when : when}` : 'finished') : `${withU(+left.toFixed(2), word)}${sp.how === 'times' ? (sp.unit === 'days' ? (left === 1 ? ' day' : ' days') : '') : ''} to go${sp.every && sp.every !== 'day' ? ' ' + when : ''}`) }
 export const reached = (S: State, g: Goal, t = today()) => !g.every && prog(S, g, t).done
 
 /* ---------- how Nova will treat a goal, said plainly before it's added ---------- */
 export const explain = (g: Goal): string => {
   const u = g.unit, n = g.n ?? 1, T = withU(n, u), again = g.every === 'day' ? 'starts again every morning' : g.every === 'week' ? 'starts again every Monday' : g.every === 'month' ? 'starts again on the 1st' : 'starts again every January', by = g.by ? ` by ${short(g.by)}` : ''
   switch (g.how) {
-    case 'times': { const sz = g.size ? ` A time counts once you’ve reached ${withU(g.size.n, g.size.unit)}.` : ''; return !g.every ? `Each ${g.unit === 'days' ? 'day you log' : 'log'} counts as one. It’s finished at ${n}${by}.` : g.every === 'day' ? (n > 1 ? `Tick it ${n} times a day. It ${again}.` : `You tick it off on Today. It ${again}.`) + sz : `Each ${g.unit === 'days' ? 'day you log' : 'log'} is one step. ${n === 1 ? `Once is enough for the ${g.every}` : `It’s done for the ${g.every} at ${n}`}, and it ${again}.${sz}` }
+    case 'times': return !g.size && g.unit !== 'days' ? '' : g.size ? `A time counts once you’ve reached ${withU(g.size.n, g.size.unit)}.` : `Each day you log counts once.`
     case 'add': return g.total ? `Put in your total for the day whenever you like. Nova adds up the days${g.every === 'day' ? '' : g.every ? `, and the ${g.every} is done at ${T}` : `, and it’s finished at ${T}`}.${g.every ? ` It ${again}.` : ''}` : `Nova adds up what you log. ${g.every ? `${g.every === 'day' ? 'Today' : `The ${g.every}`} is done at ${T}, and it ${again}.` : `It’s finished at ${T}${by}.`}`
     case 'level': return `Log the number whenever you check it. Only where you are now counts, and it’s finished at ${g.n == null ? 'your number' : T}${by}.`
     case 'finish': return g.every ? `Log it as many times as you like while you work on it. The ${g.every} is done when you say you’ve finished, and it ${again}.` : `Log it as many times as you like while you work on it. It’s only finished when you say it is${g.by ? `, and it’s due${by}` : ''}.`
@@ -114,15 +122,16 @@ export const explain = (g: Goal): string => {
 
 /* ---------- pages ---------- */
 export const shelfOf = (g: Goal): 'am' | 'day' | 'pm' => g.sh || 'day'
-export const dailies = (S: State, d = today(), all = false) => [...S.goals, ...(all ? S.past : [])].filter(g => specAt(g, d).every === 'day' && dueOn(g, d) && (all || mode(S, g, d) === 'on'))
+export const dailies = (S: State, d = today(), all = false) => [...S.goals, ...(all ? S.past : [])].filter(g => specAt(g, d).every === 'day' && dueOn(g, d) && (all || mode(S, g, d) === 'on') && !(g.how !== 'under' && lit(S, 'day', d)?.n[g.id] === 0))
 // "no phone in bed" is done for the day once it's ticked. A daily limit, like 2 coffees, has nothing to finish
 export const avoid = (g: Goal) => g.how === 'under' && !g.n
 export const doneOn = (S: State, g: Goal, d = today()) => avoid(g) ? !!S.days[d]?.[g.id] && !S.logs.some(l => l.t === g.id && l.d === d) : g.how === 'under' ? true : prog(S, g, d).done
 export const dayFrac = (S: State, d: string): [number, number] => { const a = dailies(S, d, true).filter(g => g.how !== 'under' || avoid(g)); return [a.filter(g => doneOn(S, g, d)).length, a.length] }
 export const active = (S: State, t = today()) => S.goals.filter(g => mode(S, g, t) === 'on')
 // which page a goal lives on: 0 today, 1 week, 2 month. Something finished once stays on the page it was added from
-export const pageOf = (g: Goal): 0 | 1 | 2 | -1 => g.every === 'day' ? 0 : g.soft || g.at === 'none' ? -1 : g.every === 'week' ? 1 : g.every ? 2 : g.at === 'week' ? 1 : 2
-export const onPage = (S: State, n: 1 | 2, t = today()) => active(S, t).filter(g => pageOf(g) === n)
+// Something with no number to reach lives on anytime (3). Limits aren't goals, so they have their own place under More (-1)
+export const pageOf = (g: Goal): 0 | 1 | 2 | 3 | -1 => g.every === 'day' ? 0 : g.how === 'under' ? -1 : g.soft || g.how === 'open' || g.at === 'none' ? 3 : g.every === 'week' ? 1 : g.every ? 2 : g.at === 'week' ? 1 : 2
+export const onPage = (S: State, n: 1 | 2 | 3 | -1, t = today()) => active(S, t).filter(g => pageOf(g) === n)
 // what could move forward today, most pressing first
 export const forToday = (S: State, t = today()): Goal[] => active(S, t).filter(g => !isDaily(g) && g.how !== 'under' && g.how !== 'open' && !g.soft).map(g => { const p = prog(S, g, t); if (p.done || g.every && !p.need) return null; const didToday = S.logs.some(l => has(l, g.id) && l.d === t)
   if (g.on?.length) return g.on.includes(wd(t)) ? (didToday ? null : { g, s: 10 }) : null

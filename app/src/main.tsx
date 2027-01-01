@@ -1,0 +1,36 @@
+import { createRoot } from 'react-dom/client'
+import { useEffect } from 'react'
+import { bloom, glass, lotusIcon, wear } from './art/art.js'
+import { today } from './lib/dates'
+import { settle } from './lib/badges'
+import * as cloud from './lib/cloud'
+import { bump, load, oldHere, S, sweep, useNova, write } from './lib/store'
+import { Account, BadgeSheet, Badges, Base, Bring, Busy, CloseMonth, Colours, GoalsSheet, Mail, More, Pass, Timeline, Whose } from './ui/Pages'
+import { AddSheet, EditSheet, GoalPage, HeldSheet } from './ui/Goal'
+import { Home } from './ui/Home'
+import { LogSheet, PickSheet } from './ui/Log'
+import { OpenLog } from './ui/cards'
+import { Art, Fit, Sheet } from './ui/bits'
+import { close, open, tab, toast, ui, type Layer } from './ui/ui'
+import './style.css'
+const ICO = { home: 'M12 2L2 11h3v10h5v-6h4v6h5V11h3z', time: 'M3 2h9v12H3zM14 2h7v7h-7zM14 11h7v11h-7zM3 16h9v6H3z', badge: 'M12 1l3.2 6.7 7.300 1-5.300 5.100 1.300 7.300L12 17.600 5.500 21.100l1.300-7.300L1.500 8.700l7.300-1z', more: 'M12 12C7 9 7 4 12 1c5 3 5 8 0 11zM12 12c3-5 8-5 11 0-3 5-8 5-11 0zM12 12c5 3 5 8 0 11-5-3-5-8 0-11zM12 12c-3 5-8 5-11 0 3-5 8-5 11 0z' }
+const Top = ({ l }: { l: Layer }) => { switch (l.k) { case 'log': return <LogSheet id={l.id} draft={l.draft} edit={l.edit} />; case 'gold': return <LogSheet id="gold" draft={l.draft} edit={l.edit} />; case 'pick': return <PickSheet />; case 'add': return <AddSheet text={l.text} daily={l.daily} />; case 'goal': return <GoalPage id={l.id} />; case 'edit': return <EditSheet id={l.id} />; case 'held': return <HeldSheet id={l.id} />; case 'open': return <OpenLog id={l.id} />; case 'badge': return <BadgeSheet id={l.id} />; case 'goals': return <GoalsSheet />; case 'colours': return <Colours />; case 'busy': return <Busy />; case 'base': return <Base redo={l.redo} />; case 'account': return <Account />; case 'bring': return <Bring />; case 'whose': return <Whose why={l.why} />; case 'pass': return <Pass />; case 'mail': return <Mail email={l.email} />; case 'close': return <CloseMonth m={l.m} />; case 'info': return <Sheet title={l.title}><p>{l.text}</p></Sheet> } }
+const App = () => { useNova(); const l = ui.layers.at(-1), w = ui.party[0]
+  useEffect(() => { wear(S.look) }, [S.look]); useEffect(() => { const h = (e: KeyboardEvent) => { if (e.key !== 'Escape') return; if (ui.party.length) { ui.party = ui.party.slice(1); bump() } else if (ui.layers.length) close() }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [])
+  const Tab = ({ k, t }: { k: keyof typeof ICO; t: string }) => <button onClick={() => tab(k as any)} aria-current={ui.tab === k ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICO[k]} /></svg>{t}</button>
+  return <><main id="view" key={ui.tab} inert={!!(l || w)} className={ui.tab === 'time' || ui.tab === 'badge' ? 'fade' : ''}>{ui.tab === 'home' ? <Home /> : ui.tab === 'time' ? <Timeline /> : ui.tab === 'badge' ? <Badges /> : <More />}</main>
+    <nav id="nav" aria-label="Main" inert={!!(l || w)}><Tab k="home" t="Home" /><Tab k="time" t="Timeline" /><button className="log" aria-label={S.drafts.length ? `Log, ${S.drafts.length} unfinished` : 'Log'} onClick={() => open({ k: 'pick' })}><Art k="lot" make={lotusIcon} />Log{S.drafts.length ? <i className="dn">{S.drafts.length}</i> : null}</button><Tab k="badge" t="Badges" /><Tab k="more" t="More" /></nav>
+    {l ? <div className="layer" key={ui.layers.length + JSON.stringify(l)}><Top l={l} /></div> : null}
+    {w ? <section className="full party" role="dialog" aria-modal="true" key={w.pre + w.name}><Art k={`pt${w.n}${w.set}${w.label}`} make={() => w.bloom ? bloom(1, 0) : glass(1, { n: w.n, set: w.set, label: w.label || '' })} c="pt" /><p className="scr">{w.pre}</p><div className="t"><Fit t={w.name} c="var(--fff1e0)" m={15} cap={40} /></div><p>{w.sub}</p><button className="go lime" autoFocus onClick={() => { ui.party = ui.party.slice(1); bump() }}>continue</button></section> : null}
+    {ui.toast && !w ? <div id="toast" role="status" key={ui.toast.key}><span>{ui.toast.text}</span>{ui.toast.act ? <button onClick={() => { const f = ui.toast!.act!; ui.toast = null; f(); bump() }}>{ui.toast.label}</button> : null}</div> : null}</> }
+// keep the page above the phone's keyboard, so the button at the bottom stays in reach
+const fitKeys = () => { const v = window.visualViewport; if (!v) return; const f = () => { const k = innerHeight - v.height > 120; document.documentElement.style.setProperty('--h', k ? v.height + 'px' : '100%'); document.documentElement.classList.toggle('keys', k); if (k) scrollTo(0, 0) }; v.addEventListener('resize', f); v.addEventListener('scroll', () => document.documentElement.classList.contains('keys') && scrollTo(0, 0)) }
+;(async () => { const root = document.getElementById('app')!
+  try { await load(); await cloud.loadC() } catch { root.textContent = 'Nova can’t save on this browser. Open it in Safari or Chrome, not in a private tab.'; return }
+  cloud.ask.whose = why => { if (!ui.layers.some(l => l.k === 'whose')) open({ k: 'whose', why }) }; cloud.ask.old = () => open({ k: 'bring' }, ui.layers.at(-1)?.k === 'account')
+  const won = settle(S); if (won.length) ui.party = won; cloud.note(); write(); wear(S.look); createRoot(root).render(<App />); fitKeys(); navigator.storage?.persist?.().catch(() => {})
+  const m = cloud.fromEmail(); if (m === 'reset') open({ k: 'pass' }); else if (m === 'expired') open({ k: 'info', title: 'that link has expired', text: 'Ask for a new one under More, then account.' }); else if (m === 'ok') open({ k: 'info', title: 'your email is set', text: 'Go back to Nova on your home screen and sign in there.' })
+  let day = today(); const wake = () => { if (document.hidden) return; if (day !== today()) { day = today(); bump() } }; document.addEventListener('visibilitychange', () => { wake(); cloud.soon(document.hidden ? 0 : 400) }); setInterval(wake, 60000); addEventListener('online', () => cloud.soon(500)); addEventListener('offline', bump)
+  cloud.sync(); sweep().catch(() => { }); if (!S.goals.length && !S.logs.length && !m && !cloud.C.ses) { const o = await oldHere(); if (o) open({ k: 'account' }) }
+  if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('sw.js').catch(() => { }) })()
+export { toast }

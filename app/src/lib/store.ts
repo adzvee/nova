@@ -11,6 +11,7 @@ export const db = async <T = any,>(store: string, mode: IDBTransactionMode, fn: 
 export let S: State = fresh()
 let ver = 0, saving: Promise<unknown> = Promise.resolve(); const subs = new Set<() => void>()
 export const bump = () => { ver++; subs.forEach(f => f()) }
+export const onBump = (f: () => void) => { subs.add(f) }
 export const useNova = () => { useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f) }, () => ver); return S }
 export const hooks = { changed: () => {}, won: (_: Won[]) => {}, fail: (_: string) => {}, fetch: async (_: string): Promise<{ buf: ArrayBuffer; type: string } | null> => null }
 export const write = () => { const c = JSON.stringify(S); saving = saving.then(() => db('state', 'readwrite', s => s.put(c, 'main'))).catch(() => hooks.fail('That didn’t save. Your phone may be out of space.')); return saving }

@@ -1,0 +1,6 @@
+import { expect, test } from 'vitest'
+import { byCode, byPass, clean, makeKeys, newCode, newKey, openFile, openText, sealFile, sealText, withCode, withPass } from './lock'
+test('only the password or the code opens it', async () => { const k = await newKey(), c = newCode(), K = await makeKeys(k, 'hunter22x', c), x = await sealText(k, { a: 'Ńova ✓', n: [1, 2] }); expect(x).not.toContain('ova')
+  expect(c).toMatch(/^(\w{4}-){6}\w{4}$/); expect(await byPass(K, 'hunter22y')).toBe(null); expect(await byCode(K, newCode())).toBe(null); expect(await openText((await byPass(K, 'hunter22x'))!, x)).toEqual({ a: 'Ńova ✓', n: [1, 2] }); expect(await openText((await byCode(K, clean(c).toLowerCase()))!, x)).toEqual({ a: 'Ńova ✓', n: [1, 2] })
+  const P = await withPass(k, K, 'another1'); expect(await byPass(P, 'hunter22x')).toBe(null); expect(await openText((await byPass(P, 'another1'))!, x)).toBeTruthy(); expect(await byCode(P, c)).toBeTruthy(); const n = newCode(), R = await withCode(k, K, n); expect(await byCode(R, c)).toBe(null); expect(await byCode(R, n)).toBeTruthy() }, 30000)
+test('files come back the same', async () => { const k = await newKey(), b = crypto.getRandomValues(new Uint8Array(5000)), l = await sealFile(k, { buf: b.buffer, type: 'audio/mp4' }), o = await openFile(k, l.buffer); expect(o.type).toBe('audio/mp4'); expect(new Uint8Array(o.buf)).toEqual(b) })

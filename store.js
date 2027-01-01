@@ -2,7 +2,7 @@
 // Each log has its own id and an updated time (u), so an online account can be connected later without losing anything.
 const DB=new Promise((ok,no)=>{const r=indexedDB.open('nova2',1);r.onupgradeneeded=()=>{r.result.createObjectStore('state');r.result.createObjectStore('media')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const db=async(store,mode,fn)=>{const d=await DB;return new Promise((ok,no)=>{const t=d.transaction(store,mode),q=fn(t.objectStore(store));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error)})};
-const fresh=()=>({v:3,start:iso(new Date()),goals:[],secs:[],dailies:[],water:0,logs:[],days:{},minw:{},limits:[],hob:[],off:[],got:{},closed:{},done:{},base:null,snaps:{},gone:[],drafts:[]});
+const fresh=()=>({v:3,look:'lotus',start:iso(new Date()),goals:[],secs:[],dailies:[],water:0,logs:[],days:{},minw:{},limits:[],hob:[],off:[],got:{},closed:{},done:{},base:null,snaps:{},gone:[],drafts:[]});
 let S=null,saving=Promise.resolve();
 const save=()=>{const c=JSON.stringify(S);saving=saving.then(()=>db('state','readwrite',s=>s.put(c,'main'))).catch(()=>toast('That didn’t save. Your phone may be out of space.'));return saving};
 const load=async()=>{const c=await db('state','readonly',s=>s.get('main'));S=c?{...fresh(),...JSON.parse(c)}:fresh();upgrade()};
@@ -18,7 +18,7 @@ const exportAll=async()=>{const parts=['{"nova":3,"state":',JSON.stringify(S),',
 const importAll=async file=>{const j=JSON.parse(await file.text());if(j.nova==='setup')return addSetup(j);if(![2,3].includes(j.nova)||!Array.isArray(j.state?.logs))throw Error('not a Nova backup');for(const[id,m]of Object.entries(j.media||{})){const bin=atob(m.b),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);await db('media','readwrite',s=>s.put({buf:a.buffer,type:m.type},id))}S={...fresh(),...j.state};upgrade();await save()};
 // a setup file fills in goals, dailies and limits. It adds to what's there and never touches logs. Older files still work.
 const addSetup=async j=>{(j.goals||[]).slice(0,40).map(cleanGoal).filter(Boolean).forEach(g=>{const k=S.goals.findIndex(x=>x.id===g.id);k<0?S.goals.push(g):S.goals[k]=g});
- (j.dailies||[]).slice(0,20).map(cleanDaily).filter(Boolean).forEach(d=>{if(!S.dailies.some(x=>x.id===d.id))S.dailies.push(d)});(j.secs||[]).slice(0,8).forEach(c=>{c=str(c,24);if(c&&!S.secs.includes(c))S.secs.push(c)});if(j.water!=null)S.water=int(j.water,0,6000);
+ (j.dailies||[]).slice(0,20).map(cleanDaily).filter(Boolean).forEach(d=>{if(!S.dailies.some(x=>x.id===d.id))S.dailies.push(d)});(j.secs||[]).slice(0,8).forEach(c=>{c=str(c,24);if(c&&!S.secs.includes(c))S.secs.push(c)});if(Object.hasOwn(LOOKS,j.look))S.look=j.look;if(j.water!=null)S.water=int(j.water,0,6000);
  (j.limits||[]).slice(0,20).forEach(l=>{const o=cleanLimit({max:0,...l,log:[]});if(o&&!S.limits.some(x=>x.n===o.n))S.limits.push(o)});
  if(Array.isArray(j.basics))S.basics=j.basics;if(j.weekShower)S.weekShower=1;if(Array.isArray(j.plan))S.plan=j.plan.slice(0,7);if(Array.isArray(j.courses)){const m=+today().slice(5,7);S.courses=j.courses.slice(0,12).map(n=>({n:str(n,40),s:m<5?'winter':m<9?'summer':'fall',miss:[],add:today()})).filter(c=>c.n&&!S.limits.some(l=>l.n===c.n))}
  upgrade();syncSecs();if(j.pre)S.pre=Object.fromEntries(Object.entries(j.pre).slice(0,20).map(([k,v])=>[str(k,40),str(v,200)]));S.done.hi=1;await save();return 'setup'};

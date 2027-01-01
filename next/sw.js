@@ -1,5 +1,5 @@
 // Keeps Nova opening without internet. Network first, so updates arrive on the next open. Each build has its own set of files.
-const C = 'nova-next-fd83522063', F = ["./","assets/index-CXunSs50.css","assets/index-cpBh5uiR.js","fonts/anton.woff2","fonts/pinyon.woff2","fonts/sans-400.woff2","fonts/sans-600.woff2","fonts/sans-700.woff2","icons/180.png","icons/192.png","icons/512.png","index.html","manifest.webmanifest"]
+const C = 'nova-next-93675c8c7b', F = ["./","assets/index-BKCXHkh7.css","assets/index-tm7lWP1r.js","fonts/anton.woff2","fonts/pinyon.woff2","fonts/sans-400.woff2","fonts/sans-600.woff2","fonts/sans-700.woff2","icons/180.png","icons/192.png","icons/512.png","index.html","manifest.webmanifest"]
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())))
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('nova-next-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())))
 self.addEventListener('fetch', e => { if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return

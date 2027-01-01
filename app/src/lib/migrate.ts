@@ -4,7 +4,7 @@ import { fresh, type Goal, type Log, type State } from './model'
 const minsOf = (l: any) => l.mins ?? (['sent', 'num'].includes(l.k) ? undefined : l.nu ? undefined : l.n || undefined)
 const goal3 = (g: any, old: any): Goal => {
   const o: Goal = { id: g.id, tpl: g.name, label: g.short || undefined, how: 'times', n: g.n || 1, unit: '', every: g.per === 'w' ? 'week' : g.per === 'm' ? 'month' : null, start: '', kind: g.kind, sec: g.cat, extras: [...(g.f || [])].filter((k: string) => !(k === 'mins' && g.by === 'hrs') && !(k === 'num' && g.by === 'num')) }
-  if (g.per === 'a') { o.how = 'open'; o.n = null } else if (g.kind === 'sent') { o.how = 'add'; o.unit = 'applications' } else if (g.by === 'num') { o.how = 'add'; o.unit = g.unit || '' } else if (g.by === 'hrs') { o.how = 'add'; o.unit = 'hours' }
+  if (g.per === 'a') { o.how = 'open'; o.n = null; o.at = 'none' } else if (g.kind === 'sent') { o.how = 'add'; o.unit = 'applications' } else if (g.by === 'num') { o.how = 'add'; o.unit = g.unit || '' } else if (g.by === 'hrs') { o.how = 'add'; o.unit = 'hours' }
   if (g.tier === 's') o.soft = 1
   if (g.per === 'w' && !o.soft) o.min = g.min || 0
   if (g.on) o.on = g.on
@@ -24,7 +24,7 @@ export const fromV3 = (x: any): State => {
   else if (Object.values(x.days || {}).some((d: any) => d.ml)) S.past.push({ id: 'water', tpl: 'Drink {n} of water', label: 'Water', how: 'add', n: 2, unit: 'L', every: 'day', sh: 'day', ic: 'water', start: '', gone: today() })
   S.logs = (x.logs || []).map(log3)
   // each thing kept under a number becomes a goal, and each time it was used becomes a log
-  ;(x.limits || []).forEach((l: any) => { S.goals.push(JSON.parse(JSON.stringify({ id: l.id, tpl: l.n, how: 'under', n: l.max || 0, unit: '', every: l.per === 'w' ? 'week' : l.per === 'm' ? 'month' : null, start: l.from || '', by: l.to || undefined, sec: l.grp || undefined })));(l.log || []).forEach((d: string, i: number) => S.logs.push({ id: `${l.id}-${i}`, t: l.id, k: 'slip', d, title: l.n, n: 1, q: 1, u: 1, c: 1 })) })
+  ;(x.limits || []).forEach((l: any) => { S.goals.push(JSON.parse(JSON.stringify({ id: l.id, tpl: l.n, how: 'under', at: l.per === 'a' || !l.per ? 'none' : undefined, n: l.max || 0, unit: '', every: l.per === 'w' ? 'week' : l.per === 'm' ? 'month' : null, start: l.from || '', by: l.to || undefined, sec: l.grp || undefined })));(l.log || []).forEach((d: string, i: number) => S.logs.push({ id: `${l.id}-${i}`, t: l.id, k: 'slip', d, title: l.n, n: 1, q: 1, u: 1, c: 1 })) })
   // unfinished logs come over too
   S.drafts = (x.drafts || []).filter((d: any) => d.t === 'gold' || S.goals.some(g => g.id === d.t)).map((d: any) => { const v = (k: string) => d.v?.['f-' + k] || '', o = d.o || {}, sent = x.goals?.find((g: any) => g.id === d.t)?.kind === 'sent'
     return { id: d.id, t: d.t, at: d.at || Date.now(), f: { n: o.n != null && (sent || v('n')) ? String(o.n) : '', mins: o.m != null ? String(o.m) : '', title: v('title'), note: v('note'), place: v('place'), who: v('who'), link: v('link'), next: v('next'), five: v('five') || v('five2'), co: v('co'), by: v('by'), genre: v('genre'), vid: v('vid'), read: v('read'), why: v('why'), cat: o.li || '', newcat: v('linew'), rate: o.rate || '', tag: o.tag || '', x: o.x || [], w: (d.w || []).filter((r: any) => r[0]), photo: d.photo || '', before: d.before || '', audio: d.audio || '', d: v('date') || today() } } })

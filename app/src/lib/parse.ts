@@ -4,7 +4,7 @@ import { add, DAYS, MON, monthEnd, monday, today, type Every } from './dates'
 import { readNum, unitOf, type Unit } from './units'
 export type How = 'times' | 'add' | 'level' | 'finish' | 'under' | 'open'
 export type Ask = 'often' | 'kind' | 'now'
-export type Parsed = { how: How; tpl: string; n: number | null; unit: string; every: Every; on?: number[]; by?: string; sh?: 'am' | 'day' | 'pm'; from?: number; delta?: number; size?: { n: number; unit: string }; thing?: string; total?: boolean; ask?: Ask }
+export type Parsed = { how: How; tpl: string; n: number | null; unit: string; every: Every; on?: number[]; by?: string; sh?: 'am' | 'day' | 'pm'; from?: number; delta?: number; size?: { n: number; unit: string }; thing?: string; total?: boolean; ask?: Ask; said?: Every /* the stretch of time they typed, if they typed one */ }
 const WORDN: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, hundred: 100 }
 const WN = Object.keys(WORDN).filter(w => w.length > 2).join('|'), NUM = `(?:[₦$£€]\\s?)?(?:\\d{1,3}(?:[, ]\\d{3})+|\\d+)(?:[.]\\d+)?\\s?[kKmM]?(?![\\w])|(?:${WN})(?![\\w-])`
 const num = (s: string) => WORDN[s.toLowerCase()] ?? readNum(s.replace(/[₦$£€]/g, '').replace(/(\d) (?=\d{3})/g, '$1'))
@@ -57,7 +57,7 @@ export const parse = (raw: string, now = today()): Parsed => {
   cut(new RegExp(`,? (?:by|before|until|till|til) (${DATE})(?= )`, 'i'), m => { const d = readDate(m[1], now); if (!d) return false; p.by = /before/i.test(m[0]) ? add(d, -1) : d })
   cut(new RegExp(`,? in (${M})(?: (20\\d\\d))?(?= )`, 'i'), m => { const d = readDate(m[1] + (m[2] ? ' ' + m[2] : ''), now); if (!d) return false; p.by = monthEnd(d) })
   const name = (s: string) => { s = s.replace(/\s+/g, ' ').replace(/\s+([,.;])/g, '$1').trim().replace(/^(?:i want to|i'd like to|i will|i'll|try to|to)\s+/i, '').replace(/[\s,;]+(?:and|at|by|on|at least|about|around)?$/i, '').trim().replace(/(\w)'(\w)/g, '$1’$2'); return s ? s[0].toUpperCase() + s.slice(1) : '' }
-  const done = (x: Partial<Parsed>) => { const r = { ...p, ...x }; r.tpl = name(r.tpl || t); Object.keys(r).forEach(k => (r as any)[k] === undefined && delete (r as any)[k]); return r }
+  const done = (x: Partial<Parsed>) => { const r: Parsed = { ...p, ...x, said: p.every || undefined }; r.tpl = name(r.tpl || t); Object.keys(r).forEach(k => (r as any)[k] === undefined && delete (r as any)[k]); return r }
   // from 80 to 79 kg, lose 1 kg, get to 79 kg, 10,000 followers, bench 60 kg: a number that goes up and down
   let m = t.match(new RegExp(`\\bfrom (${NUM}) ?([a-z]+)? to (${NUM}) ?([a-z]+)?`, 'i'))
   if (m) { const a = num(m[1]), b = num(m[3]), u = unitOf(m[4] || m[2] || ''); if (a != null && b != null) return done({ how: 'level', from: a, n: b, unit: u?.id || m[4] || m[2] || '', tpl: t.replace(m[0], ` to {n} `), every: null }) }
@@ -104,6 +104,6 @@ export const parse = (raw: string, now = today()): Parsed => {
   // no number and no time: is it something to finish, something to grow, or a habit?
   const s = t.trim()
   if (/^(?:be|become|feel|get better|get more|grow|have more|worry|stress|love|trust|believe|improve|enjoy)\b/i.test(s) && !/^get (?:a|an|my)\b/i.test(s)) return done({ how: 'open' })
-  if (/^(?:read|re-?read|finish reading)\b/i.test(s) && !/^(?:re-?)?read(?: more)?$/i.test(s) && !/\bmore\b/i.test(s)) return done({ how: 'finish', thing: 'book', unit: 'pages' })
+  if (/^(?:read|re-?read|finish reading|finish (?:a|an|my|another|one) (?:\w+ )?book)\b/i.test(s) && !/^(?:re-?)?read(?: more)?$/i.test(s) && !/\bmore\b/i.test(s)) return done({ how: 'finish', thing: 'book', unit: 'pages' })
   if (p.by || /^(?:finish|complete|write (?!in\b)|build|fix|renew|pass|apply|buy|sell|book|plan|paint|publish|launch|get a|get an|get my|find a|find an|run a|visit|go to|clean out|clear out|declutter|move|start a|set up|sort|organi[sz]e|submit|graduate|make a|couch to)\b/i.test(s)) return done({ how: 'finish' })
   return done({ how: 'times', n: 1, ask: 'kind' }) }

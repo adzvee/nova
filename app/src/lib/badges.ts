@@ -5,7 +5,7 @@ import { fmt } from './units'
 const uuid = () => crypto.randomUUID?.() ?? 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2)
 export type Badge = { id: string; name: string; have: number; need: number; set: string; n: number; u: string; why?: string }
 const P = ['lotus', 'night', 'gold', 'olive', 'rose', 'sea'], STEPS = [5, 10, 25, 50, 100, 200, 300]
-const times = (S: State, g: Goal) => { let n = logsOf(S, g.id).length; if (g.every === 'day') n = Object.keys(S.days).filter(d => S.days[d][g.id]).length + logsOf(S, g.id).filter(l => !S.days[l.d]?.[g.id]).length; return n }
+const times = (S: State, g: Goal) => { let n = g.how === 'finish' ? logsOf(S, g.id).filter(l => l.fin).length : logsOf(S, g.id).length; if (g.every === 'day') n = Object.keys(S.days).filter(d => S.days[d][g.id]).length + logsOf(S, g.id).filter(l => !S.days[l.d]?.[g.id]).length; return n }
 const shelfDays = (S: State, sh: string) => Object.keys(S.days).filter(d => { const a = dailies(S, d, true).filter(g => shelfOf(g) === sh && g.how === 'times' && g.id !== 'water'); return a.length && a.every(g => S.days[d][g.id] || S.logs.some(l => l.t === g.id && l.d === d)) }).length
 export const seen = (S: State): Badge[] => {
   const out: Badge[] = [], put = (id: string, name: string, have: number, need: number, set: string, n: number, u = '') => out.push({ id, name, have: S.got[id] ? need : Math.min(have, need), need, set, n, u })

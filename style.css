@@ -136,3 +136,4 @@ button.li b{text-align:left}.party .alt input{height:100%}
 /* add from any page, hold to change */
 #plus{position:absolute;z-index:3;top:3px;right:6px;width:48px;height:48px;display:grid;place-items:center;color:var(--d3ea5c)}#plus svg{width:25px;height:25px;filter:drop-shadow(0 1px 3px #0008)}
 [data-h]{-webkit-touch-callout:none;touch-action:manipulation}[data-h] img{pointer-events:none}.hold{filter:brightness(.72);transition:filter .35s}
+.bands.hm{margin-bottom:0}.bands.hm::after{display:none}.ghost.rm{font-size:15px;margin:-8px 0 -10px;color:var(--7a1040)}

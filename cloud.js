@@ -1,0 +1,64 @@
+// Saving online. The phone is always the main copy and works without internet; this keeps an account in step with it.
+// The address and key below are meant to be public. What protects people's things is the rules in the database: signed out you can read nothing,
+// and signed in you can only reach your own row and your own folder of files.
+const CLOUD='https://uzbdyokeesetefwgigwh.supabase.co',CKEY='sb_publishable_4pYYeamAdbuikSiDQIFBhQ_Qc_a6-4p',HOME=location.origin+location.pathname.replace(/[^/]*$/,'');
+let C={ses:null,rev:0,up:{},last:0,bad:{}},cst='',syncing=false,again=false,ct,stale=false;
+const keepC=()=>{const c=JSON.stringify(C);return db('state','readwrite',s=>s.put(c,'cloud')).catch(()=>{})};
+class Oops extends Error{constructor(s,b){super(b?.msg||b?.message||b?.error_description||'');this.status=s;this.code=b?.error_code||b?.code||b?.error||''}}
+const call=async(path,{method='GET',body,token,head={}}={})=>{const raw=body instanceof Blob,r=await fetch(CLOUD+path,{method,headers:{apikey:CKEY,...(token?{Authorization:'Bearer '+token}:{}),...(body&&!raw?{'Content-Type':'application/json'}:{}),...head},body:raw?body:body?JSON.stringify(body):undefined,cache:'no-store'});if(!r.ok)throw new Oops(r.status,await r.json().catch(()=>({})));return r},json=async(...a)=>{const t=await(await call(...a)).text();return t?JSON.parse(t):null};
+const session=j=>({at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,uid:j.user.id,email:j.user.email});
+// one refresh at a time, because each refresh token only works once
+let rf=null;const token=async()=>{if(!C.ses)throw new Oops(401,{});if(C.ses.exp-Date.now()>90000)return C.ses.at;rf??=(async()=>{try{C.ses=session(await json('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:C.ses.rt}}));await keepC()}catch(e){if(e.status>=400&&e.status<500&&e.status!==429){C.ses=null;await keepC()}throw e}finally{rf=null}})();await rf;return C.ses.at};
+/* ---------- putting two copies together ---------- */
+const canon=x=>Array.isArray(x)?'['+x.map(canon).join()+']':x&&typeof x==='object'?'{'+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+':'+canon(x[k])).join()+'}':JSON.stringify(x??null);
+const ownKeys=['logs','days','dead','got','done','snaps','cu','owner','gone'],cfg=()=>canon(Object.fromEntries(Object.entries(S).filter(([k])=>!ownKeys.includes(k))));
+// what things looked like at the last save, so any change, deletion or undo gets a fresh time without every button having to remember to do it
+let was=null;const bare=({u,...x})=>canon(x),mark=()=>{was={logs:new Map(S.logs.map(l=>[l.id,bare(l)])),days:new Map(Object.entries(S.days).map(([d,x])=>[d,bare(x)])),dead:{...S.dead},cfg:cfg()}};
+const note=()=>{if(!was)return mark();const now=Date.now(),D={...was.dead,...S.dead},here=new Set(S.logs.map(l=>l.id));was.logs.forEach((_,id)=>{if(!here.has(id))D[id]=now});
+ S.logs.forEach(l=>{const w=was.logs.get(l.id);if(w===undefined){if(D[l.id])l.u=now}else if(w!==bare(l))l.u=now;delete D[l.id]});S.dead=D;
+ Object.entries(S.days).forEach(([d,x])=>{if(was.days.get(d)!==bare(x))x.u=now});was.days.forEach((_,d)=>{if(!S.days[d])S.days[d]={u:now}});if(cfg()!==was.cfg)S.cu=now;mark()};
+const merge=(a,b)=>{const win=(b.cu||0)>(a.cu||0)?b:a,o=win===b?a:b,out={...fresh(),...win},dead={...a.dead};Object.entries(b.dead||{}).forEach(([k,t])=>dead[k]=Math.max(dead[k]||0,t));
+ const L=new Map();[...a.logs,...b.logs].forEach(l=>{const h=L.get(l.id);if(!h||(l.u||0)>(h.u||0))L.set(l.id,l)});const bids=new Set();out.logs=[...L.values()].filter(l=>!(dead[l.id]>=(l.u||0))).sort((x,y)=>(x.c||0)-(y.c||0)).filter(l=>!l.bid||!bids.has(l.bid)&&bids.add(l.bid));out.logs.forEach(l=>delete dead[l.id]);out.dead=dead;
+ out.days={...a.days};Object.entries(b.days||{}).forEach(([d,x])=>{if(!out.days[d]||(x.u||0)>(out.days[d].u||0))out.days[d]=x});
+ out.got=Object.fromEntries(out.logs.filter(l=>l.bid).map(l=>[l.bid,l.d]));out.done={...o.done,...win.done};out.snaps={...o.snaps,...win.snaps};out.base=win.base||o.base;out.start=a.start<b.start?a.start:b.start;out.cu=Math.max(a.cu||0,b.cu||0);out.owner=a.owner||b.owner;return out};
+/* ---------- keeping in step ---------- */
+const soonSync=(ms=3500)=>{if(C.ses){clearTimeout(ct);ct=setTimeout(sync,ms)}};
+const say=t=>{cst=t;const e=$('#cst');if(e)e.textContent=accLine();if(tab==='more'&&$('#sheet').hidden&&$('#full').hidden){const m=$('[data-a=bak] small');if(m)m.textContent=accLine()}};
+const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?`${m} min ago`:new Date(t).toDateString()===new Date().toDateString()?`today at ${new Date(t).toTimeString().slice(0,5)}`:`${new Date(t).getDate()} ${mname(iso(new Date(t)))}`};
+const accLine=()=>!C.ses?'Not saved online yet':cst||(C.last?`Saved online ${ago(C.last)}`:'Saving online');
+// the other copy changed: show it once nothing is open on top
+const show=()=>{if($('#sheet').hidden&&$('#full').hidden){stale=false;draw()}else stale=true};
+const wear2=n=>{S=n;mark();save(1);wear(S.look);show()};
+const sync=async()=>{if(!C.ses)return;if(syncing){again=true;return}if(busy){soonSync();return}syncing=true;again=false;clearTimeout(ct);const uid=C.ses.uid;
+ try{for(let go=0;go<5;go++){const t=await token(),q='/rest/v1/nova_state?user_id=eq.'+uid;let row=(await json(q+'&select=rev',{token:t}))[0],far=null;
+   if(row&&(row.rev!==C.rev||S.owner!==uid)){row=(await json(q+'&select=rev,data',{token:t}))[0];far=row?.data;if(far&&far.v>S.v){say('Close Nova and open it again to update it');return}}
+   if(S.owner!==uid){const need=S.owner?'swap':far&&S.logs.length&&far.logs?.length?'join':'';if(need){say('Waiting for your answer');if($('#full').hidden&&$('#sheet').hidden)M.whose(need);return}if(far)S.cu=0;S.owner=uid;mark()}
+   if(busy)throw new Oops(0,{});
+   if(far){const keepS=S;S={...fresh(),...far};upgrade();far=S;S=keepS;note();const m=merge(S,far);if(canon(m)!==canon(S))wear2(m);else save(1)}
+   // pics and recordings go up before the log that points to them
+   for(const id of usedMedia()){if(C.up[id]||C.bad[id])continue;const m=await db('media','readonly',s=>s.get(id));if(!m)continue;say('Saving online');try{await call(`/storage/v1/object/nova/${uid}/${encodeURIComponent(id)}`,{method:'POST',body:new Blob([m.buf],{type:m.type}),token:await token(),head:{'Content-Type':(m.type||'image/jpeg').split(';')[0],'cache-control':'max-age=31536000'}})}catch(e){if([413,415].includes(e.status)||/too large|mime|exceeded/i.test(e.message)){C.bad[id]=1;continue}if(e.status!==409&&!/exists|duplicate/i.test(e.message+e.code))throw e}C.up[id]=1;keepC()}
+   if(C.ses?.uid!==uid)return;note();const data=JSON.parse(JSON.stringify(S));delete data.gone;let got;
+   if(row&&!far&&C.sent===hashS(canon(data))){C.rev=row.rev;C.last=Date.now();say('');break}
+   if(row)got=await json(`${q}&rev=eq.${row.rev}&select=rev`,{method:'PATCH',body:{data},token:await token(),head:{Prefer:'return=representation'}});
+   else try{got=await json('/rest/v1/nova_state?select=rev',{method:'POST',body:{data},token:await token(),head:{Prefer:'return=representation'}})}catch(e){if(e.status!==409)throw e;got=[]}
+   if(!got?.length)continue;C.rev=got[0].rev;C.sent=hashS(canon(data));C.last=Date.now();say(Object.keys(C.bad).length?'Saved, but one file was too big to go online':'');break}
+  await keepC();say(cst.startsWith('Saved,')?cst:'');tidy(uid).catch(()=>{})}
+ catch(e){say(!C.ses?'':!navigator.onLine||!e.status?'No internet, so it’s saved on this phone for now':e.status===401||e.status===403?'Sign in again to keep saving online':'Couldn’t save online just now. It’ll try again');if(C.ses&&(e.status>=500||e.status===429))soonSync(60000)}
+ finally{syncing=false;if(again)soonSync(800)}};
+const hashS=s=>{let a=5381,b=52711;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=(a*33^c)>>>0;b=(b*31+c)>>>0}return s.length+'-'+a+'-'+b};
+// bring down pics this phone doesn't have yet, and clear files nothing has used for two days
+const getFile=async id=>{if(!C.ses||S.owner!==C.ses.uid)return null;const r=await call(`/storage/v1/object/authenticated/nova/${C.ses.uid}/${encodeURIComponent(id)}`,{token:await token()}),b=await r.blob(),m={buf:await b.arrayBuffer(),type:b.type};await db('media','readwrite',s=>s.put(m,id));C.up[id]=1;return m};
+const tidy=async uid=>{const use=usedMedia(),have=new Set(await db('media','readonly',s=>s.getAllKeys()));for(const id of use)if(!have.has(id)&&C.ses?.uid===uid)try{await getFile(id)}catch(e){if(!e.status)return}
+ const now=Date.now(),old=[];Object.keys(C.up).forEach(id=>{if(use.has(id))C.up[id]=1;else if(C.up[id]===1)C.up[id]=now;else if(now-C.up[id]>1728e5)old.push(id)});if(old.length&&C.ses?.uid===uid){await call('/storage/v1/object/nova',{method:'DELETE',body:{prefixes:old.map(id=>`${uid}/${id}`)},token:await token()});old.forEach(id=>delete C.up[id])}keepC()};
+/* ---------- signing in ---------- */
+const why=e=>!e.status?'No internet. Try again when you’re connected.':({invalid_credentials:'That email and password don’t match.',email_not_confirmed:'Tap the link in the email from Supabase first, then sign in here.',user_already_exists:'That email already has an account. Sign in instead.',email_exists:'That email already has an account. Sign in instead.',weak_password:'Pick a longer password, at least 8 characters.',over_email_send_rate_limit:'Too many emails sent. Wait an hour and try again.',email_address_not_authorized:'Nova can’t send emails to that address yet.',email_address_invalid:'That email doesn’t look right.',validation_failed:'That email doesn’t look right.',same_password:'That’s already your password.'})[e.code]||(e.status>=500&&/saving new user|guest/i.test(e.message)?'That email isn’t on the guest list for this Nova yet.':e.status===429?'Too many tries. Wait a minute.':'That didn’t work. Try again in a minute.');
+const creds=()=>{const em=val('em').toLowerCase(),pw=$('#f-pw')?.value||'';if(!/^\S+@\S+\.\S+$/.test(em)){toast('Add your email first.');$('#f-em').focus();return}return[em,pw]};
+const entered=async j=>{C={ses:session(j),rev:0,up:{},last:0,bad:{}};await keepC();const hi=S.done.hi;close();if(!hi){cst='';await sync();if(S.done.hi)draw(1);else if($('#sheet').hidden)M.look();return}toast('Signed in. Getting everything in step.');await sync();if($('#sheet').hidden&&$('#full').hidden)M.bak()};
+const pwBox=(l,ac)=>`<div class="f"><label for="f-pw">${l}</label><input id="f-pw" type="password" autocomplete="${ac}" enterkeyhint="go"></div>`;
+const accSheet=()=>{const files=`<div class="f"><span class="lb">Backup file</span><p>${C.ses?'You don’t need this now, but you can still keep a copy of your own.':'One file with everything in it: logs, pics and recordings.'}</p><button class="ghost" data-a="mkbak">Make a backup</button><label class="alt" style="justify-self:center;display:block;text-align:center">Load a Nova file<input id="f-bak" type="file" accept="application/json,.json"></label></div>`;
+ if(C.ses)return sheet('account',`<div class="f"><span class="lb">Signed in as</span><p style="overflow-wrap:anywhere">${esc(C.ses.email)}</p></div><div class="f"><span class="lb">Right now</span><p id="cst">${esc(accLine())}</p></div><p>Nova saves by itself. Sign in on any phone or laptop and your stuff will be there.</p><button class="go" data-a="csync">save now</button>${files}<button class="ghost" data-a="cout">Sign out</button>`);
+ F={};sheet('account',`<p>Right now this phone has the only copy of your Nova. With an account it’s saved online too, and it follows you to any phone or laptop.</p><div class="f"><label for="f-em">Email</label><input id="f-em" type="email" inputmode="email" autocomplete="username" autocapitalize="off" value=""></div>${pwBox('Password','current-password')}<button class="go" data-a="cin">sign in</button><button class="ghost" data-a="cup">Create my account</button><button class="ghost" data-a="cforgot">I forgot my password</button>${files}`)};
+// links from emails open here: confirming an address, or choosing a new password
+const fromEmail=()=>{const h=new URLSearchParams(location.hash.slice(1));if(!h.get('access_token')&&!h.get('error'))return false;history.replaceState(null,'',location.pathname);if(h.get('error')){full(`${glass(1,{n:9})}<div class="t">${fit('That link has expired','var(--fff1e0)',14,40)}</div><p>Ask for a new one in Nova, under More, then account.</p><button class="go" data-a="fx">ok</button>`,'party');return true}
+ if(h.get('type')==='recovery'){C.fix=h.get('access_token');F={};sheet('new password',`${pwBox('Your new password','new-password')}<button class="go" data-a="cnew">save</button>`);return true}
+ full(`${glass(1,{n:9})}<p class="scr">Confirmed</p><div class="t">${fit('Your email is set','var(--fff1e0)',14,40)}</div><p>Go back to Nova on your home screen and sign in there.</p>`,'party');return true};

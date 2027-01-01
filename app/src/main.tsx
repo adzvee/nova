@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect } from 'react'
-import { bloom, glass, lotusIcon, wear } from './art/art.js'
+import { bloom, glass, lotusIcon, simple, wear } from './art/art.js'
 import { today } from './lib/dates'
 import { settle } from './lib/badges'
 import * as cloud from './lib/cloud'
@@ -20,9 +20,11 @@ const Top = ({ l }: { l: Layer }) => { switch (l.k) { case 'log': return <LogShe
 const Hello = () => <section className="full party" role="dialog" aria-modal="true" aria-label="Nova"><Art k="hello" make={() => glass(1, { n: 12 })} c="pt" /><p className="scr">Nova</p><div className="t"><Fit t={`${today().slice(0, 4)} starts here`} c="var(--tx)" m={16} cap={40} /></div><button className="go lime" onClick={() => { act(s => { s.done.hi = 1 }); open({ k: 'colours', first: 1 }) }}>start</button><button className="ghost" onClick={() => open({ k: 'account' })}>I already have a Nova</button></section>
 // once a day, when Nova opens: days nobody said anything about, or a hello after a break
 const maybeAsk = () => { if (!S.done.hi || ui.layers.length || ui.party.length || document.hidden || S.done.asked === today()) return; const q = asks(); if (q.away || q.Q.length) { act(s => { s.done.asked = today() }); open({ k: 'ask' }) } }
-const App = () => { useNova(); wear(S.look); const half = S.drafts.filter(d => d.t === 'gold').length, l = ui.layers.at(-1), w = ui.party[0], hello = !l && !w && !S.done.hi && !S.goals.length && !S.logs.length
+const App = () => { useNova(); wear(S.look); const half = S.drafts.filter(d => d.t === 'gold').length, l = ui.layers.at(-1), w = simple() ? undefined : ui.party[0], hello = !l && !w && !S.done.hi && !S.goals.length && !S.logs.length
    useEffect(() => { const h = (e: KeyboardEvent) => { if (e.key !== 'Escape') return; if (ui.party.length) { ui.party = ui.party.slice(1); bump() } else if (ui.layers.length) close() }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [])
   const Tab = ({ k, t }: { k: keyof typeof ICO; t: string }) => <button onClick={() => tab(k as any)} aria-current={ui.tab === k ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICO[k]} /></svg>{t}</button>
+  // the Simple looks say it in the line at the bottom instead of taking over the screen
+  const plain = simple(); useEffect(() => { if (!plain || !ui.party.length) return; const q = ui.party, b = q.filter(x => x.pre === 'Unlocked' || x.pre === 'Hidden badge').map(x => x.name.replace(/ shelf$/, '')), s = [q.some(x => x.bloom) ? 'Every weekly goal is done.' : '', b.length ? `Badge${b.length > 1 ? 's' : ''} earned: ${b.join(', ')}.` : ''].filter(Boolean).join(' '), o = ui.toast; ui.party = []; if (s) toast(o ? `${o.text} ${s}` : s, o?.act, o?.label); else bump() })
   return <><main id="view" key={ui.tab} inert={!!(l || w || hello)} className={ui.tab === 'time' || ui.tab === 'badge' ? 'fade' : ''}>{ui.tab === 'home' ? <Home /> : ui.tab === 'time' ? <Timeline /> : ui.tab === 'badge' ? <Badges /> : <More />}</main>
     <nav id="nav" aria-label="Main" inert={!!(l || w || hello)}><Tab k="home" t="Home" /><Tab k="time" t="Timeline" /><button className="log" aria-label={half ? `Gold star, ${half} unfinished` : 'Gold star'} onClick={() => open({ k: 'gold' })}><Art k="lot" make={lotusIcon} />Gold star{half ? <i className="dn">{half}</i> : null}</button><Tab k="badge" t="Badges" /><Tab k="more" t="More" /></nav>
     {l ? <div className="layer" key={ui.layers.length + JSON.stringify(l)}><Top l={l} /></div> : null}

@@ -7,6 +7,8 @@ let uid=0,cur='lotus';
 const own=(k,f)=>(...a)=>(THEMES[cur]?.draw[k]||f)(...a);
 const quiet=()=>!!THEMES[cur]?.q;
 export const look=()=>cur;
+// the plain looks: lists instead of scenes
+export const simple=()=>!!THEMES[cur]?.simple;
 // draw something the way another look would
 export const as=(l,f)=>{const was=cur;cur=l;try{return f()}finally{cur=was}};
 /* ---------- drawing ---------- */
@@ -152,7 +154,7 @@ const pond=own('pond',pond0),garden=own('garden',garden0),branch=own('branch',br
 // what stands in for a pic when a log has none: the look's own week page, close up
 const scene=()=>{const at=(x,y,w,i)=>bloom(1,i).replace('<svg viewBox',`<svg x="${x}" y="${y}" width="${w}" height="${w}" viewBox`);return `<svg viewBox="0 0 300 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${pond().replace(/^<div[^>]*>/,'').replace(/<\/div>$/,'').replace('<svg viewBox="0 0 390 600"','<svg x="0" y="0" width="300" height="300" viewBox="0 0 390 600"')}${at(108,98,178,0)}${at(14,28,104,1)}${at(20,206,80,2)}</svg>`};
 const HUES=[['r',330,385],['o',25,65],['g',65,105],['l',105,130],['v',130,175],['t',175,285],['p',285,330]],MID={r:355,o:45,g:88,l:117,v:156,t:200,p:308};
-const LOOKS={lotus:['Lotus'],...Object.fromEntries(Object.entries(THEMES).map(([k,t])=>[k,[t.name]]))};
+const LOOKS={light:[THEMES.light.name],dark:[THEMES.dark.name],lotus:['Lotus'],...Object.fromEntries(Object.entries(THEMES).map(([k,t])=>[k,[t.name]]))};
 const toLch=h=>{const[r,g,b]=[0,2,4].map(i=>{const c=parseInt(h.slice(i,i+2),16)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4}),l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b),m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b),s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b),A=1.9779984951*l-2.428592205*m+.4505937099*s,B=.0259040371*l+.7827717662*m-.808675766*s;return[.2104542553*l+.793617785*m-.0040720468*s,Math.hypot(A,B),(Math.atan2(B,A)*180/Math.PI+360)%360]};
 const toHex=(L,C,H)=>{for(;;C*=.94){const a=C*Math.cos(H*Math.PI/180),b=C*Math.sin(H*Math.PI/180),l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,s=(L-.0894841775*a-1.291485548*b)**3,o=[4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.7076147010*s];if(C<.002||o.every(x=>x>-.0005&&x<1.0005))return o.map(x=>{x=Math.max(0,Math.min(1,x));x=x<=.0031308?x*12.92:1.055*x**(1/2.4)-.055;return Math.round(x*255).toString(16).padStart(2,'0')}).join('')}};
 const shade=(h,look)=>{const t=THEMES[look];if(!t)return h;if(t.o[h])return t.o[h];const[L,C,H]=toLch(h);if(C<.012)return h;const k=HUES.find(([,a,b])=>H>=a&&H<b||H+360>=a&&H+360<b)[0],[hu,cs,lm=1,la=0]=t.f[k],off=((H-MID[k]+540)%360-180)*.5;return toHex(Math.min(1,L*lm+la),C*cs,(hu+off+360)%360)};
@@ -161,7 +163,7 @@ const SHADES=('02130c 050806 062a24 07040a 073c3ae6 08130d 0a0306 0a1f15 0a5b85 
 const PLAIN={tx:'var(--fff1e0)',tx1:'#fff',ti:'var(--fff1e0b8)',sh1:'#0008',sh2:'var(--02130c)',sh3:'#0009',ov:'#ffffff1f',ol:'#ffffff33',ol2:'#ffffff40',ln:'var(--fff1e0)',un:'#00000038',pt:'var(--d3ea5c)',tc:'var(--f4c535)',blush:'var(--ffb3d6)',hf:'Anton,Impact,sans-serif',wall:'repeating-linear-gradient(0deg,#0000 0 2px,#0000001f 2px 3px),repeating-linear-gradient(90deg,#0000 0 2px,#ffffff0d 2px 3px),var(--a51c4c)',pb:'radial-gradient(circle at 50% 36%,var(--ff5cad),var(--8d1350) 34%,var(--2b0d3d) 72%)',nb:'radial-gradient(circle at 24% 50%,var(--ff5cad),var(--8d1350) 48%,var(--3b0a33))'};
 const extra=look=>{const x=THEMES[look]?.x;if(!x)return PLAIN;const{sh,bl,ol,pb,...r}=x;return{...PLAIN,...r,sh1:sh,sh2:sh,sh3:sh,ol,ol2:ol,blush:bl,pb,nb:pb}};
 const lookVars=look=>vars[look]??=SHADES.map(h=>`--${h}:#${shade(h.slice(0,6),look)}${h.slice(6)}`).concat(Object.entries(extra(look)).map(([k,v])=>`--${k}:${v}`)).join(';');
-const wear=l=>{l=LOOKS[l]?l:'lotus';cur=l;const r=document.documentElement;if(r.dataset.look===l)return;r.dataset.look=l;r.toggleAttribute('data-quiet',!!THEMES[l]?.q);r.style.cssText=l==='lotus'?'':lookVars(l);const m=document.querySelector('meta[name=theme-color]');if(m)m.content='#'+shade('140812',l)};
+const wear=l=>{l=LOOKS[l]?l:'lotus';cur=l;const r=document.documentElement;if(r.dataset.look===l)return;r.dataset.look=l;r.toggleAttribute('data-quiet',!!THEMES[l]?.q);r.toggleAttribute('data-simple',!!THEMES[l]?.simple);r.style.cssText=l==='lotus'?'':lookVars(l);const m=document.querySelector('meta[name=theme-color]');if(m)m.content='#'+shade('140812',l)};
 // Gold star is the same lotus in every look, in that look's colours
 export const lotusIcon=()=>`<svg viewBox="0 0 120 94" aria-hidden="true">${lotus(60,84,66)}</svg>`;
 export {pet,lotus,pad,wrap,ART,COV,cover,SETS,glass,star,lines,fit,band,spark,leo,ob,BG,COL,bloom,pond,garden,branch,jar,vinyl,plate,env,tapeS,burst,ICON,ICONS,guess,LOOKS,shade,lookVars,extra,wear};

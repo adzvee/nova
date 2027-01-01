@@ -32,7 +32,7 @@ const wear2=n=>{S=n;mark();save(1);wear(S.look);show()};
 const sync=async()=>{if(!C.ses)return;if(syncing){again=true;return}if(busy){soonSync();return}syncing=true;again=false;clearTimeout(ct);const uid=C.ses.uid;
  try{for(let go=0;go<5;go++){const t=await token(),q='/rest/v1/nova_state?user_id=eq.'+uid;let row=(await json(q+'&select=rev',{token:t}))[0],far=null;
    if(row&&(row.rev!==C.rev||S.owner!==uid)){row=(await json(q+'&select=rev,data',{token:t}))[0];far=row?.data;if(far&&far.v>S.v){say('Close Nova and open it again to update it');return}}
-   if(S.owner!==uid){const need=S.owner?'swap':far&&S.logs.length&&far.logs?.length?'join':'';if(need){say('Waiting for your answer');if($('#full').hidden&&$('#sheet').hidden)M.whose(need);return}if(far)S.cu=0;S.owner=uid;mark()}
+   if(S.owner!==uid){const need=S.owner?'swap':far&&S.logs.length&&far.logs?.length?'join':'';if(need){say('Waiting for your answer');if($('#full').hidden&&$('#sheet').hidden)M.whose(need);return}/* first time here: the account's goals win, unless the account is still blank */if(far&&(far.goals?.length||far.dailies?.length))S.cu=0;else if(far)far.cu=0;S.owner=uid;mark()}
    if(busy)throw new Oops(0,{});
    if(far){const keepS=S;S={...fresh(),...far};upgrade();far=S;S=keepS;note();const m=merge(S,far);if(canon(m)!==canon(S))wear2(m);else save(1)}
    // pics and recordings go up before the log that points to them

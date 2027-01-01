@@ -1,13 +1,13 @@
 // Small pieces every screen uses.
 import { memo, useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
-import { band, fit, leo } from '../art/art.js'
+import { band, fit, leo, look } from '../art/art.js'
 import { haveURL, mediaURL, putMedia } from '../lib/store'
 import { kin, isMoney } from '../lib/units'
 import { back, close, toast, ui } from './ui'
 export const Svg = memo(({ h, c, s }: { h: string; c?: string; s?: CSSProperties }) => <span className={'sv ' + (c || '')} style={s} dangerouslySetInnerHTML={{ __html: h }} />)
 // drawings are made once and kept, so they don't flicker when something else on the page changes
 const kept = new Map<string, string>()
-export const Art = ({ k, make, c, s }: { k: string; make: () => string; c?: string; s?: CSSProperties }) => { let h = kept.get(k); if (!h) { if (kept.size > 400) kept.clear(); kept.set(k, h = make()) } return <Svg h={h} c={c} s={s} /> }
+export const Art = ({ k, make, c, s }: { k: string; make: () => string; c?: string; s?: CSSProperties }) => { const q = look() + '|' + k; let h = kept.get(q); if (!h) { if (kept.size > 400) kept.clear(); kept.set(q, h = make()) } return <Svg h={h} c={c} s={s} /> }
 export const Fit = ({ t, c, m, cap }: { t: string; c?: string; m?: number; cap?: number }) => <Art k={`fit${t}${c}${m}${cap}`} make={() => fit(t, c, m, cap)} c="fitw" />
 export const Band = ({ t }: { t: string }) => <Art k={'band' + t} make={() => band(t)} c="bandw" />
 export const Tape = () => <span className="tape"><Art k="leo" make={leo} /></span>

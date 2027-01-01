@@ -1,0 +1,4 @@
+.DS_Store
+nova-my-*.json
+nova-backup*.json
+*.nova.json

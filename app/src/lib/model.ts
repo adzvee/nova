@@ -21,7 +21,7 @@ export const fresh = (): State => ({ v: 4, look: 'lotus', lb: 0, start: today(),
 
 /* ---------- words ---------- */
 const cap = (t: string) => t ? t[0].toUpperCase() + t.slice(1) : t
-export const title = (g: Goal) => { const v = withU(g.n ?? 0, g.unit), t = g.tpl.includes('{gap}') ? g.tpl.replace('{gap}', withU(+Math.abs((g.n ?? 0) - (g.from ?? 0)).toFixed(2), g.unit)) : g.tpl.includes('{n}') ? g.tpl.replace('{n}', g.how === 'under' ? 'at most ' + v : v) : g.tpl; return cap(t.trim().replace(/\s+/g, ' ')) || 'Goal' }
+export const title = (g: Goal) => { const v = g.how === 'add' && g.n == null ? g.unit : withU(g.n ?? 0, g.unit), t = g.tpl.includes('{gap}') ? g.tpl.replace('{gap}', withU(+Math.abs((g.n ?? 0) - (g.from ?? 0)).toFixed(2), g.unit)) : g.tpl.includes('{n}') ? g.tpl.replace('{n}', g.how === 'under' ? 'at most ' + v : v) : g.tpl; return cap(t.trim().replace(/\s+/g, ' ')) || 'Goal' }
 // a few words for under a flower or a shelf object: the number is shown next to it already
 export const brief = (g: Goal) => { if (g.label) return g.label; if (g.tpl.includes('{gap}')) return title(g); let t = g.tpl
   if (t.includes('{n}')) { const u = unitOf(g.unit), plain = u?.fam || isMoney(g.unit) || !g.unit; if (g.how === 'level') t = title(g); else if (/\{n\} of /.test(t)) t = t.replace('{n} of ', ''); else if (plain || g.unit === 'pages') t = t.replace(/(?: for| at most)? ?\{n\}/i, ''); else t = t.replace('{n}', unitName(g.unit, 2)).replace(/^(?:do|have|take|make|complete|walk|put|drink|at most) /i, '') }

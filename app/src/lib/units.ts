@@ -4,10 +4,11 @@
 export type Unit = { id: string; words: string[]; fam?: 'time' | 'dist' | 'mass' | 'vol'; size?: number; total?: boolean; level?: boolean; money?: boolean; thing?: string }
 const U = (id: string, words: string, x: Partial<Unit> = {}): Unit => ({ id, words: words.split('|'), ...x })
 export const UNITS: Unit[] = [
-  U('steps', 'steps|step', { total: true }), U('pages', 'pages|page|pgs|pg'), U('books', 'books|book|novels|novel', { thing: 'book' }),
+  U('steps', 'steps|step|footsteps|footstep|setps|stesp|stpes|stps', { total: true }), U('pages', 'pages|page|pgs|pg'), U('books', 'books|book|novels|novel', { thing: 'book' }),
   U('min', 'minutes|minute|mins|min', { fam: 'time', size: 1 }), U('hours', 'hours|hour|hrs|hr', { fam: 'time', size: 60 }),
   U('km', 'kilometres|kilometre|kilometers|kilometer|kms|km|k', { fam: 'dist', size: 1000 }), U('miles', 'miles|mile|mi', { fam: 'dist', size: 1609.344 }), U('m', 'metres|metre|meters|meter', { fam: 'dist', size: 1 }),
   U('kg', 'kilograms|kilogram|kilos|kilo|kgs|kg', { fam: 'mass', size: 1, level: true }), U('lb', 'pounds|pound|lbs|lb', { fam: 'mass', size: .45359237, level: true }), U('stone', 'stones|stone', { fam: 'mass', size: 6.35029318, level: true }),
+  U('g', 'grams|gram|grammes|gms|gm|g'), U('calories', 'calories|calorie|kcals|kcal|cals|cal'),
   U('ml', 'millilitres|milliliters|ml', { fam: 'vol', size: 1 }), U('L', 'litres|litre|liters|liter|l', { fam: 'vol', size: 1000 }),
   U('₦', '₦|naira', { money: true }), U('$', '$|dollars|dollar|bucks', { money: true }), U('£', '£|quid', { money: true }), U('€', '€|euros|euro', { money: true }),
   U('followers', 'followers|follower', { level: true }), U('subscribers', 'subscribers|subscriber', { level: true }),

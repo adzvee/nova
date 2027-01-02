@@ -170,3 +170,4 @@ details summary{min-height:48px;font-weight:600;text-decoration:underline;text-u
 #sheet .code{font:700 22px/1.6 ui-monospace,Menlo,monospace;text-align:center;letter-spacing:.04em;user-select:all;-webkit-user-select:all;overflow-wrap:anywhere;word-break:normal}
 [data-simple] #sheet .times input{padding:9px 0;font-size:15px}[data-simple] #sheet .li input[type=time]{padding:9px 4px}
 .wait{padding:45vh 30px 24px;text-align:center;font-weight:600}.wait+.go{display:block;width:calc(100% - 60px);margin:0 30px}
+.go.kept:disabled{opacity:1}
